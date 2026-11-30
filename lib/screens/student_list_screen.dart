@@ -342,6 +342,10 @@ class _StudentListScreenState extends State<StudentListScreen> {
 
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 9, 46, 109),
+	appBar: AppBar(
+        title: const Text('Students'),
+        backgroundColor: const Color.fromARGB(255, 180, 217, 247),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: const Color.fromARGB(255, 129, 190, 240),
         onPressed: () {
