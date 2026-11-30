@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'student.dart';
+import 'package:provider/provider.dart';
+import 'models/student.dart';
+import 'view_models/student_view_model.dart';
 
 class StudentDetailsScreen extends StatefulWidget {
   final Student student;
@@ -11,230 +13,223 @@ class StudentDetailsScreen extends StatefulWidget {
 }
 
 class _StudentDetailsScreenState extends State<StudentDetailsScreen> {
+  late Student student;
+
+  @override
+  void initState() {
+    super.initState();
+    student = widget.student;
+  }
+
+  Widget line(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 20,
+          color: Color.fromARGB(255, 186, 220, 247),
+          fontWeight: FontWeight.w400,
+        ),
+      ),
+    );
+  }
+
+  Widget field(
+    TextEditingController controller,
+    String label, {
+    String? Function(String?)? validator,
+    TextInputType? keyboardType,
+  }) {
+    const dark = Color.fromARGB(255, 10, 70, 119);
+    return TextFormField(
+      controller: controller,
+      keyboardType: keyboardType,
+      validator: validator,
+      style: const TextStyle(color: dark),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: dark),
+        enabledBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: dark),
+        ),
+      ),
+    );
+  }
+
+  void editStudent() {
+    final firstCtrl = TextEditingController(text: student.first_name ?? '');
+    final lastCtrl = TextEditingController(text: student.last_name ?? '');
+    final courseCtrl = TextEditingController(text: student.course ?? '');
+    final yearCtrl =
+        TextEditingController(text: student.year_level?.toString() ?? '');
+    final emailCtrl = TextEditingController(text: student.email ?? '');
+    final contactCtrl =
+        TextEditingController(text: student.contact_number ?? '');
+    final formKey = GlobalKey<FormState>();
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: const Color.fromARGB(255, 164, 211, 250),
+          title: const Text(
+            'Edit Student',
+            style: TextStyle(color: Color.fromARGB(255, 10, 70, 119)),
+          ),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  field(firstCtrl, 'First Name'),
+                  field(lastCtrl, 'Last Name'),
+                  field(courseCtrl, 'Course'),
+                  field(
+                    yearCtrl,
+                    'Year Level (1 to 4)',
+                    keyboardType: TextInputType.number,
+                    validator: (value) {
+                      final text = (value ?? '').trim();
+                      if (text.isEmpty) return null;
+                      final year = int.tryParse(text);
+                      if (year == null || year < 1 || year > 4) {
+                        return 'Year Level must be from 1 to 4';
+                      }
+                      return null;
+                    },
+                  ),
+                  field(
+                    emailCtrl,
+                    'Email Address',
+                    keyboardType: TextInputType.emailAddress,
+                    validator: (value) {
+                      final text = (value ?? '').trim();
+                      if (text.isEmpty) return null;
+                      if (!text.contains('@') ||
+                          !text.contains('.') ||
+                          text.contains(' ')) {
+                        return 'Enter a valid email address';
+                      }
+                      return null;
+                    },
+                  ),
+                  field(contactCtrl, 'Contact Number'),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                if (!formKey.currentState!.validate()) return;
+
+                String? emptyToNull(String value) {
+                  final text = value.trim();
+                  return text.isEmpty ? null : text;
+                }
+
+                final first = firstCtrl.text.trim();
+                final last = lastCtrl.text.trim();
+                final fullName = '$first $last'.trim();
+
+                final updated = Student(
+                  student_id: student.student_id,
+                  student_name: fullName.isEmpty ? student.student_name : fullName,
+                  program_id: student.program_id,
+                  student_number: student.student_number,
+                  first_name: emptyToNull(first),
+                  last_name: emptyToNull(last),
+                  email: emptyToNull(emailCtrl.text),
+                  course: emptyToNull(courseCtrl.text),
+                  year_level: int.tryParse(yearCtrl.text.trim()),
+                  contact_number: emptyToNull(contactCtrl.text),
+                  created_at: student.created_at,
+                );
+
+                final viewModel = context.read<StudentViewModel>();
+                final messenger = ScaffoldMessenger.of(context);
+                final dialogNavigator = Navigator.of(dialogContext);
+
+                final error = await viewModel.updateStudent(updated);
+                if (!mounted) return;
+                dialogNavigator.pop();
+
+                if (error == null) {
+                  setState(() {
+                    student = updated;
+                  });
+                  messenger.showSnackBar(
+                    const SnackBar(content: Text('Student updated')),
+                  );
+                } else {
+                  messenger.showSnackBar(SnackBar(content: Text(error)));
+                }
+              },
+              child: const Text(
+                'Save',
+                style: TextStyle(color: Color.fromARGB(255, 10, 70, 119)),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text(
+                'Close',
+                style: TextStyle(color: Color.fromARGB(255, 10, 70, 119)),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    TextStyle textStyle = TextStyle(
-      fontSize: 18,
-      color: const Color.fromARGB(255, 186, 220, 247),
-      fontWeight: FontWeight.bold,
-    );
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 9, 46, 109),
       appBar: AppBar(
-        title: Text('Student Details'),
+        title: const Text('Student Details'),
         backgroundColor: const Color.fromARGB(255, 180, 217, 247),
       ),
-
       body: Center(
         child: SingleChildScrollView(
           child: Column(
             children: [
-              CircleAvatar(
+              const CircleAvatar(
                 radius: 50,
-                backgroundImage: AssetImage(widget.student.image),
-              ),
-              SizedBox(height: 20),
-
-              Text("Name: ${widget.student.name ?? "Unknown Student"}",
-               style: TextStyle (
-                  fontSize: 20,
-                  color: const Color.fromARGB(255, 186, 220, 247),
-                  fontWeight: FontWeight.w400,
+                backgroundColor: Color.fromARGB(255, 164, 211, 250),
+                child: Icon(
+                  Icons.person,
+                  size: 50,
+                  color: Color.fromARGB(255, 10, 70, 119),
                 ),
               ),
-
-              SizedBox(height: 10),
-
-              Text("Student ID: ${widget.student.studentId}",
-               style: TextStyle (
-                  fontSize: 20,
-                  color: const Color.fromARGB(255, 186, 220, 247),
-                  fontWeight: FontWeight.w400,
-               ),
-              ),
-
-              SizedBox(height: 10),
-
-              Text("Course: ${widget.student.course}", 
-                style: TextStyle (
-                  fontSize: 20,
-                  color: const Color.fromARGB(255, 186, 220, 247),
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-
-              SizedBox(height: 10),
-
-              Text("Year Level: ${widget.student.yearLevel}",
-               style: TextStyle(
-                  fontSize: 20,
-                  color: const Color.fromARGB(255, 186, 220, 247),
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-              SizedBox(height: 10),
-
-              Text("Age: ${widget.student.age}", 
-                style: TextStyle(
-                  fontSize: 20,
-                  color: const Color.fromARGB(255, 186, 220, 247),
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-
-              SizedBox(height: 10),
-
-              Text("Hobby: ${widget.student.hobby ?? "No hobby"}", 
-                style: TextStyle(
-                  fontSize: 20,
-                  color: const Color.fromARGB(255, 186, 220, 247),
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-
-              SizedBox(height: 10),
-
-              Text("Email: ${widget.student.email}", 
-                style: TextStyle(
-                    fontSize: 20,
-                    color: const Color.fromARGB(255, 186, 220, 247),
-                    fontWeight: FontWeight.w400,
-                  ),
-              ),
-              SizedBox(height: 10),
-
-              Text("Favorite Subject: ${widget.student.favoritesSubjects}",
-                style: TextStyle(
-                  fontSize: 20,
-                  color: const Color.fromARGB(255, 186, 220, 247),
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-              SizedBox(height: 10),
-
-              Text(
-                "Status: ${widget.student.isActive ? "Active" : "Inactive"}",
-                style: TextStyle(
-                  fontSize: 20,
-                  color:  const Color.fromARGB(255, 186, 220, 247),
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-
-               SizedBox(height: 20),
-               
+              const SizedBox(height: 20),
+              line('Name: ${student.student_name}'),
+              line('Student ID: ${student.student_id}'),
+              line('Student Number: ${student.student_number ?? "Not set"}'),
+              line('Course: ${student.course ?? "Not set"}'),
+              line('Year Level: ${student.year_level?.toString() ?? "Not set"}'),
+              line('Email: ${student.email ?? "Not set"}'),
+              line('Contact Number: ${student.contact_number ?? "Not set"}'),
+              line('Program ID: ${student.program_id?.toString() ?? "Not set"}'),
+              const SizedBox(height: 10),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color.fromARGB(255, 186, 220, 247),
                 ),
-                onPressed: () {
-                  TextEditingController nameController =
-                  TextEditingController(text: widget.student.name ?? "");
-                  TextEditingController hobbyController =
-                  TextEditingController(text: widget.student.hobby ?? "");
-                  TextEditingController emailController =
-                  TextEditingController(text: widget.student.email);
-
-                  showDialog(
-                    context: context,
-                    builder: (context) {
-                      return AlertDialog(
-                        backgroundColor: const Color.fromARGB(255, 164, 211, 250),
-                        title: Text("Edit Student",
-                          style: TextStyle(
-                            color: const Color.fromARGB(255, 10, 70, 119),
-                          ),
-                        ),
-                        content: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            TextField(
-                              controller: nameController,
-                              style: TextStyle(
-                                color: const Color.fromARGB(255, 10, 70, 119),
-                              ),
-                              decoration: InputDecoration(
-
-                                labelText: "Name",
-                                labelStyle: TextStyle(
-                                  color: const Color.fromARGB(255, 10, 70, 119),
-                                ),
-                                enabledBorder: UnderlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: const Color.fromARGB(255, 10, 70, 119),
-                                  ),
-                                ),
-                              ),
-                            ),
-
-                            TextField(
-                              controller: hobbyController,
-                              style: TextStyle(
-                                color: const Color.fromARGB(255, 10, 70, 119),
-                              ),
-                              decoration: InputDecoration(
-                                labelText: "Hobby",
-                                  labelStyle: TextStyle(
-                                    color: const Color.fromARGB(255, 10, 70, 119),
-                                  ),
-                                  enabledBorder: UnderlineInputBorder(
-                                    borderSide: BorderSide(
-                                      color: const Color.fromARGB(255, 10, 70, 119),
-                                    ),
-                                  ),
-                                ),
-                            ),
-                          ],
-                        ),
-                         actions: [
-                          TextButton(
-                            
-                            onPressed: () {
-                              setState(() {
-                                if (nameController.text != "") {
-                                  widget.student.name = nameController.text;
-                                }
-                                if (hobbyController.text != "") {
-                                  widget.student.hobby = hobbyController.text;
-                                }
-                              });
-                            
-                              saveStudents();
-                              Navigator.pop(context);
-                            },
-                            child: Text("Save",
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: const Color.fromARGB(255, 10, 70, 119),
-                              fontWeight: FontWeight.w400,
-                            ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () {
-                              Navigator.pop(context);
-                            },
-                            child: Text("Close",
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: const Color.fromARGB(255, 10, 70, 119),
-                                fontWeight: FontWeight.w400,
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  );
-                },
-                child: Text("Edit",
+                onPressed: editStudent,
+                child: const Text(
+                  'Edit',
                   style: TextStyle(
-                    fontSize: 10,
-                    color: const Color.fromARGB(255, 10, 70, 119),
-                    fontWeight: FontWeight.w400,
-                 ),
+                    fontSize: 12,
+                    color: Color.fromARGB(255, 10, 70, 119),
+                  ),
                 ),
               ),
+              const SizedBox(height: 20),
             ],
           ),
         ),

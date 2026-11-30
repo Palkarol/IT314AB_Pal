@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import '../student.dart';
+import 'package:provider/provider.dart';
+import '../models/student.dart';
+import '../view_models/student_view_model.dart';
 
 class AddStudentScreen extends StatefulWidget {
   const AddStudentScreen({super.key});
@@ -9,262 +11,225 @@ class AddStudentScreen extends StatefulWidget {
 }
 
 class _AddStudentScreenState extends State<AddStudentScreen> {
-
-  TextEditingController studentIdController = TextEditingController();
-  TextEditingController fullNameController = TextEditingController();
-  TextEditingController courseController = TextEditingController();
-  TextEditingController yearLevelController = TextEditingController();
-  TextEditingController emailController = TextEditingController();
+  final studentNumberController = TextEditingController();
+  final firstNameController = TextEditingController();
+  final lastNameController = TextEditingController();
+  final courseController = TextEditingController();
+  final yearLevelController = TextEditingController();
+  final emailController = TextEditingController();
+  final contactController = TextEditingController();
+  final formKey = GlobalKey<FormState>();
+  bool saving = false;
 
   @override
   void dispose() {
-    studentIdController.dispose();
-    fullNameController.dispose();
+    studentNumberController.dispose();
+    firstNameController.dispose();
+    lastNameController.dispose();
     courseController.dispose();
     yearLevelController.dispose();
     emailController.dispose();
+    contactController.dispose();
     super.dispose();
   }
 
-  final formKey = GlobalKey<FormState>();
+  InputDecoration decoration(String label) {
+    const light = Color.fromARGB(255, 186, 220, 247);
+    return InputDecoration(
+      labelText: label,
+      labelStyle: const TextStyle(color: light),
+      errorStyle: const TextStyle(color: Colors.yellowAccent),
+      enabledBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: light),
+      ),
+      errorBorder: const UnderlineInputBorder(
+        borderSide: BorderSide(color: Colors.yellowAccent),
+      ),
+      focusedErrorBorder: const UnderlineInputBorder(
+        borderSide: BorderSide(color: Colors.yellowAccent, width: 2),
+      ),
+    );
+  }
+
+  Widget field(
+    TextEditingController controller,
+    String label, {
+    String? Function(String?)? validator,
+    TextInputType? keyboardType,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 15),
+      child: TextFormField(
+        controller: controller,
+        keyboardType: keyboardType,
+        validator: validator,
+        style: const TextStyle(color: Color.fromARGB(255, 186, 220, 247)),
+        decoration: decoration(label),
+      ),
+    );
+  }
+
+  String? required(String? value, String message) {
+    if (value == null || value.trim().isEmpty) return message;
+    return null;
+  }
+
+  Future<void> submit() async {
+    if (!formKey.currentState!.validate()) return;
+
+    final viewModel = context.read<StudentViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    final first = firstNameController.text.trim();
+    final last = lastNameController.text.trim();
+    final contact = contactController.text.trim();
+
+    // student_id is assigned by the repository (next number after the highest).
+    final newStudent = Student(
+      student_id: 0,
+      student_name: '$first $last',
+      student_number: studentNumberController.text.trim(),
+      first_name: first,
+      last_name: last,
+      email: emailController.text.trim(),
+      course: courseController.text.trim(),
+      year_level: int.parse(yearLevelController.text.trim()),
+      contact_number: contact.isEmpty ? null : contact,
+    );
+
+    setState(() {
+      saving = true;
+    });
+    final error = await viewModel.addStudent(newStudent);
+    if (!mounted) return;
+    setState(() {
+      saving = false;
+    });
+
+    if (error == null) {
+      messenger.showSnackBar(const SnackBar(content: Text('Student added')));
+      navigator.pop();
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    const light = Color.fromARGB(255, 186, 220, 247);
     return Scaffold(
       backgroundColor: const Color.fromARGB(255, 9, 46, 109),
       appBar: AppBar(
-        title: Text('Add Student'),
+        title: const Text('Add Student'),
         backgroundColor: const Color.fromARGB(255, 180, 217, 247),
       ),
-      
       body: Padding(
-        padding: EdgeInsets.all(20),
-            child: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
+        padding: const EdgeInsets.all(20),
+        child: SingleChildScrollView(
+          child: Form(
+            key: formKey,
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                'New Student',
+                const Text(
+                  'New Student',
                   style: TextStyle(
                     fontSize: 24,
-                    color: const Color.fromARGB(255, 186, 220, 247),
+                    color: light,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                SizedBox(height: 10),
-                Text(
-                  'Student information will be added here later.',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: const Color.fromARGB(255, 186, 220, 247),
-                  ),
-                ),
-
-                SizedBox(height: 20),
-
-                TextFormField(
-                  controller: studentIdController,
-                  style: TextStyle(color: const Color.fromARGB(255, 186, 220, 247),),
+                const SizedBox(height: 20),
+                field(
+                  studentNumberController,
+                  'Student Number',
                   validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Student ID is required';
-                  }
-                  for (Student s in students) {
-                    if (s.studentId == value.trim()) {
-                      return 'Student ID already exists';
-                    }
-                  }
-                  return null;
-                },
-                  decoration: InputDecoration(
-                    labelText: "Student ID",
-                    labelStyle: TextStyle(color: const Color.fromARGB(255, 186, 220, 247),),
-                    errorStyle: TextStyle(color: Colors.yellowAccent),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: const Color.fromARGB(255, 186, 220, 247),),
-                    ),
-                    errorBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.yellowAccent),
-                  ),
-                  focusedErrorBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.yellowAccent, width: 2),
-                  ),
-                  ),
-                ),
-
-                SizedBox(height: 15),
-
-                TextFormField(
-                  controller: fullNameController,
-                  style: TextStyle(color: const Color.fromARGB(255, 186, 220, 247),),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Full Name is required';
-                    }
+                    final text = (value ?? '').trim();
+                    if (text.isEmpty) return 'Student Number is required';
+                    final exists = context
+                        .read<StudentViewModel>()
+                        .students
+                        .any((s) => s.student_number == text);
+                    if (exists) return 'Student Number already exists';
                     return null;
                   },
-                  decoration: InputDecoration(
-                    labelText: "Full Name",
-                    labelStyle: TextStyle (color: const Color.fromARGB(255, 186, 220, 247),),
-                    errorStyle: TextStyle(color: Colors.yellowAccent),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: const Color.fromARGB(255, 186, 220, 247),),
-                    ),
-                    errorBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.yellowAccent),
-                  ),
-                  focusedErrorBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.yellowAccent, width: 2),
-                  ),
-                  ),
                 ),
-
-                SizedBox(height: 15),
-
-                TextFormField(
-                  controller: courseController,
-                  style: TextStyle(color: const Color.fromARGB(255, 186, 220, 247),),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Course is required';
-                    }
-                    return null;
-                  },
-                  decoration: InputDecoration(
-                    labelText: "Course",
-                    labelStyle: TextStyle(color: const Color.fromARGB(255, 186, 220, 247),),
-                    errorStyle: TextStyle(color: Colors.yellowAccent),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: const Color.fromARGB(255, 186, 220, 247),),
-                    ),
-                    errorBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.yellowAccent),
-                  ),
-                  focusedErrorBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.yellowAccent, width: 2),
-                  ),
-                  ),
+                field(
+                  firstNameController,
+                  'First Name',
+                  validator: (v) => required(v, 'First Name is required'),
                 ),
-
-                SizedBox(height: 15),
-
-                TextFormField(
-                  controller: yearLevelController,
+                field(
+                  lastNameController,
+                  'Last Name',
+                  validator: (v) => required(v, 'Last Name is required'),
+                ),
+                field(
+                  courseController,
+                  'Course',
+                  validator: (v) => required(v, 'Course is required'),
+                ),
+                field(
+                  yearLevelController,
+                  'Year Level',
                   keyboardType: TextInputType.number,
-                  style: TextStyle(color: const Color.fromARGB(255, 186, 220, 247),),
                   validator: (value) {
-                    if (value == null || value.isEmpty) {
+                    if (value == null || value.trim().isEmpty) {
                       return 'Year Level is required';
                     }
-                    int? year = int.tryParse(value);
-                    if (year == null) {
-                      return 'Year Level must be a number';
-                    }
+                    final year = int.tryParse(value.trim());
+                    if (year == null) return 'Year Level must be a number';
                     if (year < 1 || year > 4) {
                       return 'Year Level must be from 1 to 4';
                     }
                     return null;
                   },
-                  decoration: InputDecoration(
-                    labelText: "Year Level",
-                    labelStyle: TextStyle(color: const Color.fromARGB(255, 186, 220, 247),),
-                    errorStyle: TextStyle(color: Colors.yellowAccent),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: const Color.fromARGB(255, 186, 220, 247),),
-                    ),
-                    errorBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.yellowAccent),
-                  ),
-                    focusedErrorBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.yellowAccent, width: 2),
-                  ),
-                  ),
                 ),
-
-                SizedBox(height: 15),
-
-                TextFormField(
-                  controller: emailController,
+                field(
+                  emailController,
+                  'Email Address',
                   keyboardType: TextInputType.emailAddress,
-                  style: TextStyle(color: const Color.fromARGB(255, 186, 220, 247),),
                   validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Email Address is required';
-                      }
-                      if (!value.contains('@') ||
-                          !value.contains('.') ||
-                          value.contains(' ')) {
-                        return 'Enter a valid email address';
-                      }
-                      return null;
-                    },
-                    decoration: InputDecoration(
-                    labelText: "Email Address",
-                    labelStyle: TextStyle(color: const Color.fromARGB(255, 186, 220, 247),),
-                    errorStyle: TextStyle(color: Colors.yellowAccent),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: const Color.fromARGB(255, 186, 220, 247),),
-                    ),
-                    errorBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.yellowAccent),
-                  ),
-                   focusedErrorBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.yellowAccent, width: 2),
-                  ),
-                
-                  ),
+                    final text = (value ?? '').trim();
+                    if (text.isEmpty) return 'Email Address is required';
+                    if (!text.contains('@') ||
+                        !text.contains('.') ||
+                        text.contains(' ')) {
+                      return 'Enter a valid email address';
+                    }
+                    final exists = context
+                        .read<StudentViewModel>()
+                        .students
+                        .any((s) => s.email?.toLowerCase() == text.toLowerCase());
+                    if (exists) return 'Email Address already exists';
+                    return null;
+                  },
                 ),
-
-                SizedBox(height: 25),
-
+                field(
+                  contactController,
+                  'Contact Number (optional)',
+                  keyboardType: TextInputType.phone,
+                ),
+                const SizedBox(height: 10),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color.fromARGB(255, 129, 190, 240),
                   ),
-                  onPressed: () {
-                  if (formKey.currentState!.validate()) {
-                    Student newStudent = Student(
-                      image: "assets/images/image.png",
-                      name: fullNameController.text.trim(),
-                      course: courseController.text.trim(),
-                      yearLevel: int.parse(yearLevelController.text.trim()),
-                      age: 0,
-                      studentId: studentIdController.text.trim(),
-                      email: emailController.text.trim(),
-                      favoritesSubjects: "Not set",
-                    );
-
-                    students.add(newStudent);
-                    saveStudents();
-                    
-                    studentIdController.clear();
-                    fullNameController.clear();
-                    courseController.clear();
-                    yearLevelController.clear();
-                    emailController.clear();
-
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Student added')),
-                    );
-                    Navigator.pop(context);
-                  }
-                },
+                  onPressed: saving ? null : submit,
                   child: Text(
-                    'Submit',
-                    style: TextStyle(
-                      color: const Color.fromARGB(255, 10, 70, 119),
+                    saving ? 'Saving...' : 'Submit',
+                    style: const TextStyle(
+                      color: Color.fromARGB(255, 10, 70, 119),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
               ],
-              
             ),
           ),
         ),
       ),
-    );  
+    );
   }
 }

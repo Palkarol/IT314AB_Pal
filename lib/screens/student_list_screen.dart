@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import '../student.dart';
+import 'package:provider/provider.dart';
+import '../models/student.dart';
+import '../view_models/student_view_model.dart';
 
 String name = "Karol Raphael S. Pal";
 String course = "BSIT-3";
@@ -17,605 +19,341 @@ class StudentListScreen extends StatefulWidget {
   State<StudentListScreen> createState() => _StudentListScreenState();
 }
 
-class _StudentListScreenState extends State<StudentListScreen>{
+class _StudentListScreenState extends State<StudentListScreen> {
+  static const dark = Color.fromARGB(255, 10, 70, 119);
+  static const lightCard = Color.fromARGB(255, 164, 211, 250);
+  static const button = Color.fromARGB(255, 129, 190, 240);
 
-  bool _isLoading =  true ;
-
- @override
-
- void initState(){
+  @override
+  void initState() {
     super.initState();
-    Future.delayed(const Duration(seconds: 5), () {
-        setState(() {
-          _isLoading = false;
-        });
-      });
-    }
-
-    void restoreStudents() {
-    setState(() {
-      _isLoading = true;
-    });
-
-    Future.delayed(const Duration(seconds: 2), () {
-      setState(() {
-        students = buildStudents();
-        students.sort((a, b) => (a.name ?? "Unknown Student")
-            .toLowerCase()
-            .compareTo((b.name ?? "Unknown Student").toLowerCase()));
-        _isLoading = false;
-      });
-      saveStudents();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<StudentViewModel>().loadStudents();
     });
   }
 
+  Widget bigText(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 20,
+        color: dark,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) {
-      return Scaffold(
-        backgroundColor: const Color.fromARGB(255, 9, 46, 109),
-        floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color.fromARGB(255, 129, 190, 240),
-        onPressed: () {
-          Navigator.pushNamed(context, '/add-student').then((value) {
-            setState(() {});
-          });
-        },
-        icon: Icon(
-          Icons.add,
-          color: const Color.fromARGB(255, 10, 70, 119),
+  Widget smallText(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 10,
+        color: dark,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+
+  Widget actionButton(String label, VoidCallback onPressed) {
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(backgroundColor: button),
+      onPressed: onPressed,
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 10,
+          color: dark,
+          fontWeight: FontWeight.bold,
         ),
-        label: Text(
-          'Add Student',
-          style: TextStyle(
-            color: const Color.fromARGB(255, 10, 70, 119),
-            fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+
+  Future<void> confirmDelete(Student student) async {
+    final viewModel = context.read<StudentViewModel>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: lightCard,
+          title: const Text('Delete Student', style: TextStyle(color: dark)),
+          content: Text(
+            'Delete ${student.student_name}? This cannot be undone.',
+            style: const TextStyle(color: dark),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel', style: TextStyle(color: dark)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Delete', style: TextStyle(color: dark)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) return;
+
+    final error = await viewModel.deleteStudent(student.student_id);
+    messenger.showSnackBar(SnackBar(content: Text(error ?? 'Student deleted')));
+  }
+
+  Widget loadingView() {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircularProgressIndicator(color: Color.fromARGB(255, 164, 211, 250)),
+          SizedBox(height: 16),
+          Text(
+            "Loading Student Directory...",
+            style: TextStyle(
+              fontSize: 18,
+              color: Color.fromARGB(255, 186, 220, 247),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget messageCard(
+    IconData icon,
+    String title,
+    String subtitle,
+    String buttonLabel,
+    VoidCallback onPressed,
+  ) {
+    return Center(
+      child: Card(
+        color: lightCard,
+        elevation: 12,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 70, vertical: 30),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 60, color: dark),
+              const SizedBox(height: 10),
+              bigText(title),
+              const SizedBox(height: 5),
+              Text(subtitle, style: const TextStyle(fontSize: 14, color: dark)),
+              const SizedBox(height: 15),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: button),
+                onPressed: onPressed,
+                child: Text(
+                  buttonLabel,
+                  style: const TextStyle(fontSize: 12, color: dark),
+                ),
+              ),
+            ],
           ),
         ),
       ),
-         body: _isLoading
-            ? const Center(
-                child: Column(
+    );
+  }
+
+  Widget profileCard() {
+    return Center(
+      child: SizedBox(
+        width: 500,
+        height: 400,
+        child: Card(
+          color: lightCard,
+          elevation: 12,
+          child: Padding(
+            padding: const EdgeInsets.all(30),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Image.asset(variableName, width: 100, height: 100),
+                bigText(name),
+                const SizedBox(height: 10),
+                bigText(course),
+                const SizedBox(height: 10),
+                bigText("August 31,2026"),
+                const SizedBox(height: 10),
+                bigText("Hobby: $hobby"),
+                const SizedBox(height: 10),
+                Row(
                   mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    CircularProgressIndicator(
-                      color: Color.fromARGB(255, 164, 211, 250),
-                    ),
-                    SizedBox(height: 16),
-                    Text(
-                      "Loading Student Directory...",
-                      style: TextStyle(
-                        fontSize: 18,
-                        color: const Color.fromARGB(255, 186, 220, 247),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    bigText("Age: $age"),
+                    const SizedBox(width: 10),
+                    bigText("Birthdate: $birthdate"),
                   ],
                 ),
-              )
-              : students.isEmpty
-              ? Center(
-                child: Card(
-                  color: const Color.fromARGB(255, 164, 211, 250),
-                  elevation: 12,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 70, vertical: 30),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                         Icons.people_outline,
-                         size: 60,
-                          color: Color.fromARGB(255, 10, 70, 119),
-                        ),
-                        SizedBox(height: 10),
-                        Text(
-                          "No student found.",
-                          style: TextStyle(
-                            fontSize: 20,
-                            color: Color.fromARGB(255, 10, 70, 119),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        SizedBox(height: 5),
-                        Text(
-                          "Student list is empty.",
-                          style: TextStyle(
-                          fontSize: 14,
-                          color: Color.fromARGB(255, 10, 70, 119),
-                          ),
-                        ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-                        SizedBox(height: 15),
-                        ElevatedButton(
-                           style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color.fromARGB(255, 129, 190, 240),
-                            ),
-                          onPressed: () {
-                            restoreStudents();
-                          },
-                          child: Text(
-                          "Restore Students",
-                            style: TextStyle(
-                             fontSize: 12,
-                             color: Color.fromARGB(255, 10, 70, 119),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ), 
+  Widget favoritesCard() {
+    return Center(
+      child: SizedBox(
+        width: 500,
+        height: 400,
+        child: Card(
+          color: lightCard,
+          elevation: 12,
+          child: Padding(
+            padding: const EdgeInsets.all(30),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Image.asset("assets/images/image.png", width: 100, height: 100),
+                bigText("My Favorites"),
+                const Divider(
+                  color: dark,
+                  thickness: 2,
+                  indent: 90,
+                  endIndent: 90,
                 ),
-              )
-          : ListView.builder(
-          itemCount: students.isEmpty ? 3 : students.length + 2,
-          itemBuilder: (context, index) {
-            if (index == 0) {
-              return Center(
-                child: SizedBox(
-                  width: 500,
-                  height: 400,
-                  child: Card(
-                    color: const Color.fromARGB(255, 164, 211, 250),
-                    elevation: 12,
-                    child: Padding(
-                      padding: const EdgeInsets.all(30),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Image.asset(variableName, width: 100, height: 100),
+                const SizedBox(height: 10),
+                bigText("Game: Gossip Harbor"),
+                const SizedBox(height: 10),
+                bigText("Food: Chicken"),
+                const SizedBox(height: 10),
+                bigText("Movie: Infinity War"),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-                          Text(
-                            name,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              color: Color.fromARGB(255, 10, 70, 119),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-
-                          SizedBox(height: 10),
-
-                          Text(
-                            course,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              color: Color.fromARGB(255, 10, 70, 119),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-
-                          SizedBox(height: 10),
-
-                          Text(
-                            "August 31,2026",
-                            style: const TextStyle(
-                              fontSize: 20,
-                              color: Color.fromARGB(255, 10, 70, 119),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-
-                          SizedBox(height: 10),
-
-                          Text(
-                            "Hobby: $hobby",
-                            style: const TextStyle(
-                              fontSize: 20,
-                              color: Color.fromARGB(255, 10, 70, 119),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-
-                          SizedBox(height: 10),
-
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Text(
-                                "Age: $age",
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  color: Color.fromARGB(255, 10, 70, 119),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-
-                              SizedBox(width: 10),
-
-                              Text(
-                                "Birthdate: $birthdate",
-                                style: const TextStyle(
-                                  fontSize: 20,
-                                  color: Color.fromARGB(255, 10, 70, 119),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+  Widget studentCard(Student student) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 70, vertical: 1),
+      child: GestureDetector(
+        onTap: () {
+          Navigator.pushNamed(context, '/student-details', arguments: student);
+        },
+        child: Card(
+          color: lightCard,
+          elevation: 12,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const CircleAvatar(
+                  radius: 30,
+                  backgroundColor: Color.fromARGB(255, 186, 220, 247),
+                  child: Icon(Icons.person, size: 30, color: dark),
                 ),
-              );
-            }
-
-            if (index == 1) {
-              return Center(
-                child: SizedBox(
-                  width: 500,
-                  height: 400,
-                  child: Card(
-                    color: const Color.fromARGB(255, 164, 211, 250),
-                    elevation: 12,
-                    child: Padding(
-                      padding: EdgeInsets.all(30),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-
-                          Image.asset(
-                            "assets/images/image.png",
-                            width: 100,
-                            height: 100,
-                          ),
-
-                          Text(
-                            "My Favorites",
-                            style: TextStyle(
-                              fontSize: 20,
-                              color: const Color.fromARGB(255, 10, 70, 119),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-
-                          Divider(
-                            color: const Color.fromARGB(255, 10, 70, 119),
-                            thickness: 2,
-                            indent: 90,
-                            endIndent: 90,
-                          ),
-
-                          SizedBox(height: 10),
-
-                          Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Text(
-                                "Game: Gossip Harbor",
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  color: const Color.fromARGB(255, 10, 70, 119),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-
-                              SizedBox(height: 10),
-
-                              Text(
-                                "Food: Chicken",
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  color: const Color.fromARGB(255, 10, 70, 119),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-
-                              SizedBox(height: 10),
-
-                              Text(
-                                "Movie: Infinity War",
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  color: const Color.fromARGB(255, 10, 70, 119),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }
-
-            final student = students[index - 2];
-
-            return Padding(
-              padding: EdgeInsets.symmetric(horizontal: 70, vertical: 1),
-              child: GestureDetector(
-               onTap: () {
-                  Navigator.pushNamed(
-                    context,
-                    '/student-details',
-                    arguments: student,
-                  ).then((value) {
-                    setState(() {});
-                  });
-                },
-              child: Card(
-                color: student.isFavorite
-                ? const Color.fromARGB(255, 255, 230, 150)
-                : const Color.fromARGB(255, 164, 211, 250),
-                elevation: 12,
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    left: 30,
-                    right: 30,
-                    top: 20,
-                    bottom: 20,
-                  ),
-
-                    
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CircleAvatar(
-                        radius: 30,
-                        backgroundImage: AssetImage(student.image),
+                      smallText("Name: ${student.student_name}"),
+                      smallText("Course: ${student.course ?? "Not set"}"),
+                      smallText(
+                        "Year Level: ${student.year_level?.toString() ?? "Not set"}",
                       ),
-
-                      SizedBox(width: 10),
-
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Name: ${student.name ?? "Unknown Student"}",
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: const Color.fromARGB(255, 10, 70, 119),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-
-                            Text(
-                              "Course: ${student.course}",
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: const Color.fromARGB(255, 10, 70, 119),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-
-                            Text(
-                              "Year Level: ${student.yearLevel}",
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: const Color.fromARGB(255, 10, 70, 119),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-
-                            Text(
-                              "Age: ${student.age}",
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: const Color.fromARGB(255, 10, 70, 119),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-
-                            Text(
-                              "Hobby: ${student.hobby ?? "No hobby"}",
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: const Color.fromARGB(255, 10, 70, 119),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-
-                            Text(
-                              "Student ID: ${student.studentId}",
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: const Color.fromARGB(255, 10, 70, 119),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-
-                            Text(
-                              "Email: ${student.email}",
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: const Color.fromARGB(255, 10, 70, 119),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-
-                            Text(
-                              "Favorite Subject: ${student.favoritesSubjects}",
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: const Color.fromARGB(255, 10, 70, 119),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-
-                            
-                            if (student.isFavorite)
-                              Text(
-                                "★ Favorite",
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: Colors.orange,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                                         
-                              if (student.isActive)
-                                Text(
-                                  "Active",
-                                  style: TextStyle(
-                                    color: Colors.green,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 10,
-                                  ),
-                                ),
-
-                              SizedBox(height: 10),
-                            
-                            Wrap(
-                              spacing: 8,
-                              children: [
-                               
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                     backgroundColor: const Color.fromARGB(255, 129, 190, 240),
-                                  ),
-                                  onPressed: () {
-                                     setState(() {
-                                      student.isFavorite = !student.isFavorite;
-                                    });
-                                  },
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                       student.isFavorite ? Icons.star : Icons.favorite_border,
-                                       color: student.isFavorite ? Colors.amber : Colors.blue,
-                                       size: 16,
-                                      ),
-                                      SizedBox(width: 5),
-                                      Text(
-                                        student.isFavorite ? 'Favorited!' : 'Favorite',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: const Color.fromARGB(255, 10, 70, 119),
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                     backgroundColor: const Color.fromARGB(255, 129, 190, 240),
-                                  ),
-                                  onPressed: () {
-                                    print('Edit button was pressed!');
-                                    showDialog(
-                                      context: context,
-                                      builder: (context) {
-                                        return AlertDialog(
-                                          backgroundColor: const Color.fromARGB(255, 164, 211, 250),
-                                          title: Text('${student.name ?? "Unknown Student"}',
-                                            style: TextStyle(
-                                              fontSize: 20,
-                                              color: const Color.fromARGB(255, 10, 70, 119),
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          content: Text('Edit button was pressed!',
-                                          style: TextStyle(
-                                              fontSize: 10,
-                                              color: const Color.fromARGB(255, 10, 70, 119),
-                                              fontWeight: FontWeight.w400,
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    );
-                                  },
-                                  child: Text('Edit',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                     color: const Color.fromARGB(255, 10, 70, 119),
-                                       fontWeight: FontWeight.bold,
-                                  ),
-                                  ),
-                                ),
-                                
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color.fromARGB(255, 129, 190, 240),
-                                  ),
-                                  onPressed: () {
-                                    setState(() {
-                                     students.remove(student);
-                                    });
-                                    saveStudents();
-                                  },
-                                  child: Text(
-                                    'Delete',
-                                    style: TextStyle(
-                                     fontSize: 10,
-                                     color: const Color.fromARGB(255, 10, 70, 119),
-                                     fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color.fromARGB(255, 129, 190, 240),
-                                  ),
-                                  onPressed: () {
-                                    setState(() {
-                                      student.isActive = !student.isActive;
-                                    });
-
-                                    if (!student.isActive){
-                                      showDialog(
-                                        context: context,
-                                        builder: (context) {
-                                          return AlertDialog(
-                                            backgroundColor: const Color.fromARGB(255, 164, 211, 240),
-                                            title: Text(
-                                              '${student.name ?? "Unknown Student"}',
-                                              style: TextStyle(
-                                                fontSize: 20,
-                                                color: const Color.fromARGB(255, 10, 70, 119),
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                            content: Text(
-                                              student.isActive ? 'Active' : 'Inactive',
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                color: const Color.fromARGB(255, 10, 70, 119),
-                                                fontWeight: FontWeight.w400,
-                                              ),
-                                            ),
-                                          );  
-                                        },   
-                                      );
-                                    }
-                                  },
-                                  child: Text(
-                                  student.isActive ? 'Set Inactive' : 'Set Active',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: const Color.fromARGB(255, 10, 70, 119),
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                                
-                              ],
-                            )
-                          ],
-                        ),
+                      smallText("Student ID: ${student.student_id}"),
+                      smallText(
+                        "Student Number: ${student.student_number ?? "Not set"}",
+                      ),
+                      smallText("Email: ${student.email ?? "Not set"}"),
+                      smallText(
+                        "Contact Number: ${student.contact_number ?? "Not set"}",
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          actionButton("Edit", () {
+                            Navigator.pushNamed(
+                              context,
+                              '/student-details',
+                              arguments: student,
+                            );
+                          }),
+                          actionButton("Delete", () => confirmDelete(student)),
+                        ],
                       ),
                     ],
                   ),
                 ),
-              ),
-              ),
-            );
-          },
+              ],
+            ),
+          ),
         ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final viewModel = context.watch<StudentViewModel>();
+    final students = [...viewModel.students]
+      ..sort(
+        (a, b) => a.student_name
+            .toLowerCase()
+            .compareTo(b.student_name.toLowerCase()),
       );
+
+    Widget body;
+    if (viewModel.isLoading && students.isEmpty) {
+      body = loadingView();
+    } else if (viewModel.errorMessage != null && students.isEmpty) {
+      body = messageCard(
+        Icons.cloud_off,
+        "Connection problem",
+        viewModel.errorMessage!,
+        "Try Again",
+        () => viewModel.loadStudents(),
+      );
+    } else if (students.isEmpty) {
+      body = messageCard(
+        Icons.people_outline,
+        "No student found.",
+        "Student list is empty.",
+        "Reload",
+        () => viewModel.loadStudents(),
+      );
+    } else {
+      body = ListView.builder(
+        itemCount: students.length + 2,
+        itemBuilder: (context, index) {
+          if (index == 0) return profileCard();
+          if (index == 1) return favoritesCard();
+          return studentCard(students[index - 2]);
+        },
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: const Color.fromARGB(255, 9, 46, 109),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: const Color.fromARGB(255, 129, 190, 240),
+        onPressed: () {
+          Navigator.pushNamed(context, '/add-student');
+        },
+        icon: const Icon(Icons.add, color: dark),
+        label: const Text(
+          'Add Student',
+          style: TextStyle(color: dark, fontWeight: FontWeight.bold),
+        ),
+      ),
+      body: body,
+    );
   }
 }

@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
-import 'student.dart';
+import 'package:provider/provider.dart';
+import 'models/student.dart';
 import 'student_details_screen.dart';
 import 'screens/student_list_screen.dart';
 import 'screens/add_student_screen.dart';
+import 'view_models/student_view_model.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await loadStudents();
-
-  students.sort((a, b) => (a.name ?? "Unknown Student")
-    .toLowerCase()
-    .compareTo((b.name ?? "Unknown Student").toLowerCase()));
-  runApp(const MyApp());
+void main() {
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => StudentViewModel(),
+      child: const MyApp(),
+    ),
+  );
 }
 
 class MyApp extends StatelessWidget {
@@ -24,7 +25,7 @@ class MyApp extends StatelessWidget {
       initialRoute: '/student-list',
       routes: {
         '/student-list': (context) {
-          return StudentListScreen();
+          return const StudentListScreen();
         },
         '/student-details': (context) {
           Student student =
@@ -32,7 +33,7 @@ class MyApp extends StatelessWidget {
           return StudentDetailsScreen(student: student);
         },
         '/add-student': (context) {
-          return AddStudentScreen();
+          return const AddStudentScreen();
         },
       },
     );
