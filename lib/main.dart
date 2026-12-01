@@ -6,8 +6,10 @@ import 'screens/home_screen.dart';
 import 'screens/student_list_screen.dart';
 import 'screens/add_student_screen.dart';
 import 'screens/subject_list_screen.dart';
+import 'screens/schedule_list_screen.dart';
 import 'view_models/student_view_model.dart';
 import 'view_models/subject_view_model.dart';
+import 'view_models/schedule_view_model.dart';
 
 void main() {
   runApp(
@@ -15,6 +17,7 @@ void main() {
       providers: [
         ChangeNotifierProvider(create: (_) => StudentViewModel()),
         ChangeNotifierProvider(create: (_) => SubjectViewModel()),
+        ChangeNotifierProvider(create: (_) => ScheduleViewModel()),
       ],
       child: const MyApp(),
     ),
@@ -46,6 +49,9 @@ class MyApp extends StatelessWidget {
         },
         '/subject-list': (context) {
           return const SubjectListScreen();
+        },
+        '/schedule-list': (context) {
+          return const ScheduleListScreen();
         },
       },
     );
