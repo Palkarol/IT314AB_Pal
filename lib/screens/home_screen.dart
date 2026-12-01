@@ -55,6 +55,8 @@ class HomeScreen extends StatelessWidget {
             menuButton(context, Icons.schedule, 'Schedules', '/schedule-list'),
             const SizedBox(height: 12),
             menuButton(context, Icons.how_to_reg, 'Enrollment', '/enrollment'),
+            const SizedBox(height: 12),
+            menuButton(context, Icons.grade, 'Grades', '/grades'),
           ],
         ),
       ),

@@ -8,10 +8,12 @@ import 'screens/add_student_screen.dart';
 import 'screens/subject_list_screen.dart';
 import 'screens/schedule_list_screen.dart';
 import 'screens/enrollment_screen.dart';
+import 'screens/grade_screen.dart';
 import 'view_models/student_view_model.dart';
 import 'view_models/subject_view_model.dart';
 import 'view_models/schedule_view_model.dart';
 import 'view_models/enrollment_view_model.dart';
+import 'view_models/grade_view_model.dart';
 
 void main() {
   runApp(
@@ -21,6 +23,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => SubjectViewModel()),
         ChangeNotifierProvider(create: (_) => ScheduleViewModel()),
         ChangeNotifierProvider(create: (_) => EnrollmentViewModel()),
+        ChangeNotifierProvider(create: (_) => GradeViewModel()),
       ],
       child: const MyApp(),
     ),
@@ -58,6 +61,9 @@ class MyApp extends StatelessWidget {
         },
         '/enrollment': (context) {
           return const EnrollmentScreen();
+        },
+        '/grades': (context) {
+          return const GradeScreen();
         },
       },
     );
